@@ -95,6 +95,14 @@ async function api(path: string, body?: unknown) {
   return data;
 }
 
+function NavIcon({ id }: { id: string }) {
+  const props = { width: 20, height: 20, viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  if (id === "pm") return <svg {...props}><rect x="3" y="3" width="6" height="6" rx="1.4" /><rect x="11" y="3" width="6" height="6" rx="1.4" /><rect x="3" y="11" width="6" height="6" rx="1.4" /><rect x="11" y="11" width="6" height="6" rx="1.4" /></svg>;
+  if (id === "brain") return <svg {...props}><circle cx="10" cy="10" r="6.4" /><path d="M10 3.6v12.8M6.4 7.4c1.1.9 2.2.9 3.6 0s2.5-.9 3.6 0M6.4 12.6c1.1-.9 2.2-.9 3.6 0s2.5.9 3.6 0" /></svg>;
+  if (id === "collapse") return <svg {...props}><path d="M4 6h12M4 10h12M4 14h8" /></svg>;
+  return <svg {...props}><rect x="3.5" y="6" width="13" height="9" rx="2" /><path d="M7.5 6V4.8h5V6M7.2 10.5h.01M12.8 10.5h.01" /></svg>;
+}
+
 function normalizeHash(value: string) {
   const hash = value || "#pm";
   if (hash === "#builder" || hash.startsWith("#builder/") || hash.startsWith("#builder?")) return hash.replace("#builder", "#pm");
@@ -106,6 +114,13 @@ export function BusinessApp() {
   const [state, setState] = useState<Access | null>(null);
   const [error, setError] = useState("");
   const [navOpen, setNavOpen] = useState(false);
+  const [sideRail, setSideRail] = useState(() => localStorage.getItem("bos-side") === "rail");
+  function toggleRail() {
+    setSideRail((value) => {
+      localStorage.setItem("bos-side", value ? "full" : "rail");
+      return !value;
+    });
+  }
   const [ceoView, setCeoView] = useState(true);
   const [chatOpen, setChatOpen] = useState(() => {
     const stored = localStorage.getItem("bos-chat");
@@ -151,12 +166,20 @@ export function BusinessApp() {
   const customerPortal = state?.portalMode === "customer";
   const allowed = customerPortal ? Boolean(current?.enabled) : (!current || current.enabled);
   const pageName = tab === "brain" ? "Business overview" : tab === "bots" ? "Businessbots" : "BusinessBrain PM";
-  return <div className={`portal ${chatOpen ? "chat-open" : "chat-collapsed"} ${navOpen ? "nav-open" : ""}`}>
+  const tabs = state?.tabs || [{ id: "pm", label: "BusinessBrain PM", enabled: true }, { id: "brain", label: "Ethikcorp BusinessBrain", enabled: false }, { id: "bots", label: "Ethikcorp Businessbots", enabled: false }];
+  const groups = [{ id: "build", label: "Build", ids: ["pm"] }, { id: "run", label: "Run the business", ids: ["brain", "bots"] }];
+  return <div className={`portal ${chatOpen ? "chat-open" : "chat-collapsed"} ${navOpen ? "nav-open" : ""} ${sideRail ? "side-rail" : ""}`}>
     {navOpen && <button type="button" className="nav-scrim" aria-label="Close navigation" onClick={() => setNavOpen(false)} />}
     <aside className="side" aria-label="Ethikcorp BusinessOS">
       <div className="side-stick">
-      <a className="brand" href="#pm"><span className="mark">EC</span><span><b>Ethikcorp BusinessOS</b><small>Built by Aqionlabs.ai</small></span></a>
-      <nav aria-label="Product">{(state?.tabs || [{ id: "pm", label: "BusinessBrain PM", enabled: true }, { id: "brain", label: "Ethikcorp BusinessBrain", enabled: false }, { id: "bots", label: "Ethikcorp Businessbots", enabled: false }]).map((item) => item.enabled ? <a key={item.id} className={tab === item.id ? "nav on" : "nav"} href={`#${item.id}`} onClick={() => setNavOpen(false)}>{item.label}</a> : <a key={item.id} className="nav dim" href={`#${item.id}`} title={customerPortal && !state?.ownershipReady ? "Opens after Step 1, Source ownership" : "This opens when the build reaches it"} onClick={() => setNavOpen(false)}>{item.label}</a>)}</nav>
+      <a className="brand" href="#pm"><span className="mark">EC</span><span className="brand-copy"><b>Ethikcorp BusinessOS</b><small>Built by Aqionlabs.ai</small></span></a>
+      <nav id="product-nav" aria-label="Product">{groups.map((group) => <div className="nav-group" key={group.id}><div className="nav-kicker">{group.label}</div>{group.ids.map((id) => tabs.find((item) => item.id === id)).filter(Boolean).map((item) => {
+        const locked = !item!.enabled;
+        const on = tab === item!.id;
+        const hint = customerPortal && !state?.ownershipReady ? "Opens after Step 1, Source ownership" : "This opens when the build reaches it";
+        return <a key={item!.id} className={locked ? "nav dim" : on ? "nav on" : "nav"} href={`#${item!.id}`} aria-current={on ? "page" : undefined} title={locked ? hint : item!.label} onClick={() => setNavOpen(false)}><NavIcon id={item!.id} /><span className="nav-text">{item!.label}</span><span className="nav-fly" aria-hidden="true">{item!.label}</span></a>;
+      })}</div>)}</nav>
+      <button type="button" className="side-collapse" aria-expanded={!sideRail} aria-controls="product-nav" onClick={toggleRail}><NavIcon id="collapse" /><span className="nav-text">{sideRail ? "Expand sidebar" : "Collapse sidebar"}</span><span className="nav-fly" aria-hidden="true">{sideRail ? "Expand sidebar" : "Collapse sidebar"}</span></button>
       <div className="sidefoot">{state?.role === "dev" && !ceoView ? "Development view. Answer traces stay in the chat." : "Customer view. Locked areas open from live build progress."}</div>
       </div>
     </aside>
