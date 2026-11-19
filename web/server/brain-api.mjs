@@ -5,6 +5,8 @@ import { runAgent } from "./agent.mjs";
 import { DEMO_DRIVE, DEMO_GITHUB, buildFromDemo, demoPlan, ingestDemoFile } from "./demo-intake.mjs";
 import { llmStatus } from "./llm/status.mjs";
 import { buildSemanticLayer } from "./semantic.mjs";
+import { buildPmPlan } from "./pm-plan.mjs";
+import { buildBotsBoard, buildWorkspace } from "./bots-board.mjs";
 
 function finetuneStatus(instruction) {
   if (instruction?.validated) return { status: "not_executed", detail: `${instruction.pairs}-pair dataset exported and validated. The LoRA run has not been executed.` };
@@ -34,7 +36,9 @@ export function publicBrain(brain, role, connectors, env = {}) {
     tasks: current.tasks || [],
     automations: current.automations || [],
     workflowMaps: current.workflowMaps || {},
-    llm: llmStatus(env)
+    llm: llmStatus(env),
+    pm: buildPmPlan(current),
+    ...(() => { const botsBoard = buildBotsBoard(current); return { botsBoard, workspaces: Object.fromEntries(botsBoard.cards.map((card) => [card.id, buildWorkspace(current, card.id, card)])) }; })()
   };
 }
 

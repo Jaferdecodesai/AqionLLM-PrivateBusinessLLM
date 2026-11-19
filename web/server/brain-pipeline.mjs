@@ -82,7 +82,11 @@ export function answerFromChunks(question, chunks) {
 }
 
 export function emptyBrain() {
-  return { documents: [], chunks: [], ownershipReady: false, confirmed: {}, roles: {} };
+  return {
+    documents: [], chunks: [], ownershipReady: false, confirmed: {}, roles: {},
+    access: { status: "not_started" }, pii: { status: "not_started" }, review: { status: "not_started" },
+    publish: { status: "not_started" }, monitor: { status: "not_started" }, departmentBuild: {}, requests: []
+  };
 }
 
 export function ingestDocument(brain, input) {
