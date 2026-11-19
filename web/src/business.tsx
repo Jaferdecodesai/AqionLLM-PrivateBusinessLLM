@@ -4,6 +4,9 @@ import { SOURCES } from "../phase1/customer-logic.mjs";
 import { KpiTile, LiveChart, type ChartSpec, type KpiModel } from "./charts";
 import { buildOverview } from "../server/datasets.mjs";
 import { formatCompact, formatFull } from "./format";
+import { BotsHome, PmPage, type BotsBoard, type PmPlan } from "./build-pages";
+import { CustomerPm } from "./customer-pm";
+import { WorkspacePage, type Workspace } from "./workspace-page";
 
 type Access = {
   role: "customer" | "dev";
@@ -22,6 +25,7 @@ type Access = {
   finetune: { status: string; detail: string };
   instruction?: { exported: boolean; pairs: number; validated: boolean; lora: string };
   indexLayer?: { retrieval?: string; semantic?: string };
+  semantic?: { status?: string };
   demo?: { github: string; driveUrl: string; sha?: string; needsReingest?: boolean; drive: { status: string; detail: string } | null; filesTotal: number; filesDone: number; log: { path: string; sample?: boolean }[] };
   quality?: { sha: string; fetchedAt: string; files: Record<string, { path: string; source: string; status?: string; reason?: string; driveId?: string; rows: number; passages?: number; pass: boolean; schema?: { name: string; type: string }[] }>; cross?: { pass: boolean; checks: { name: string; pass: boolean; detail: string }[] } };
   datasets?: { id: string; rows: number }[];
@@ -32,6 +36,9 @@ type Access = {
   automations?: { id: string; departmentId: string; name: string; enabled: boolean; impactAed?: number | null; runs: { at: string; note: string }[] }[];
   workflowMaps?: Record<string, { flows: { title: string; weeklyHours: number; steps: string[] }[]; friction: string[]; proposals: { id: string; name: string; trigger: string; steps: string[]; chain?: string; tools?: string[]; schedule: string; hoursSavedPerMonth: number; formula: string; impactAed: number | null; aedFormula: string; revenueAngle: string; assumption: string }[] }>;
   llm?: { provider: string; model: string | null; region: string; embedding: string; azure: { missing: string[] } };
+  pm?: PmPlan;
+  botsBoard?: BotsBoard;
+  workspaces?: Record<string, Workspace>;
 };
 
 function faceFor(_id: string) {
@@ -103,6 +110,17 @@ function NavIcon({ id }: { id: string }) {
   return <svg {...props}><rect x="3.5" y="6" width="13" height="9" rx="2" /><path d="M7.5 6V4.8h5V6M7.2 10.5h.01M12.8 10.5h.01" /></svg>;
 }
 
+function Chevron() {
+  return <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+function HazardMark({ count, tiny }: { count: number; tiny?: boolean }) {
+  return <span className={tiny ? "hz-mini" : "hz-icon"}>{tiny ? null : <b className="hz-count">{count}</b>}<svg width={tiny ? 12 : 20} height={tiny ? 12 : 20} viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2 18.6 17.2H1.4z" fill="#FDB022" stroke="#FDB022" strokeLinejoin="round" /><path d="M10 7.4v4.4M10 14.4v.1" stroke="#0B0D10" strokeWidth="2" strokeLinecap="round" /></svg>{tiny ? <b>{count}</b> : null}</span>;
+}
+function PhaseMark({ status }: { status: string }) {
+  const props = { width: 14, height: 14, viewBox: "0 0 16 16", "aria-hidden": true as const };
+  return <span className="phase-mark" title={status === "done" ? "Completed" : status === "in_progress" ? "In progress" : status === "blocked" ? "Has a blocked step" : "Not started"}>{status === "done" ? <svg {...props}><circle cx="8" cy="8" r="6" fill="currentColor" /><path d="m5 8.2 2 2 4-4.3" fill="none" stroke="#0B0D10" strokeWidth="1.6" strokeLinecap="round" /></svg> : status === "in_progress" ? <svg {...props}><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" /></svg> : status === "blocked" ? <svg {...props}><path d="M5.4 2h5.2L14 5.4v5.2L10.6 14H5.4L2 10.6V5.4z" fill="#F97066" /><path d="M8 5v3.6M8 10.8v.1" stroke="#0B0D10" strokeWidth="1.6" strokeLinecap="round" /></svg> : <svg {...props}><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.2 2" /></svg>}</span>;
+}
+
 function normalizeHash(value: string) {
   const hash = value || "#pm";
   if (hash === "#builder" || hash.startsWith("#builder/") || hash.startsWith("#builder?")) return hash.replace("#builder", "#pm");
@@ -115,6 +133,9 @@ export function BusinessApp() {
   const [error, setError] = useState("");
   const [navOpen, setNavOpen] = useState(false);
   const [sideRail, setSideRail] = useState(() => localStorage.getItem("bos-side") === "rail");
+  const [pmOpen, setPmOpen] = useState(true);
+  const [botsOpen, setBotsOpen] = useState(false);
+  const [fly, setFly] = useState<"" | "pm" | "bots">("");
   function toggleRail() {
     setSideRail((value) => {
       localStorage.setItem("bos-side", value ? "full" : "rail");
@@ -158,29 +179,62 @@ export function BusinessApp() {
     };
     onHash();
     window.addEventListener("hashchange", onHash);
-    return () => { window.clearInterval(timer); window.removeEventListener("hashchange", onHash); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { setNavOpen(false); setFly(""); } };
+    window.addEventListener("keydown", onKey);
+    return () => { window.clearInterval(timer); window.removeEventListener("hashchange", onHash); window.removeEventListener("keydown", onKey); };
   }, []);
+  useEffect(() => {
+    const rawHash = hash.replace("#", "");
+    if (!rawHash || rawHash.startsWith("pm")) { setPmOpen(true); setBotsOpen(false); }
+    if (rawHash.startsWith("bots")) { setBotsOpen(true); setPmOpen(false); }
+  }, [hash]);
   const raw = hash.replace("#", "") || "pm";
-  const tab = raw.startsWith("bots/") ? "bots" : (raw === "dev" || raw === "customer" || raw === "builder" ? "pm" : raw);
+  const tab = raw === "bots" || raw.startsWith("bots/") ? "bots" : (raw === "pm" || raw.startsWith("pm/") || raw === "dev" || raw === "customer" || raw === "builder" ? "pm" : raw);
+  const phase = Math.min(4, Math.max(1, Number((raw.match(/^pm(?:\/phase-(\d))?/) || [])[1] || 1)));
   const current = state?.tabs.find((item) => item.id === tab);
   const customerPortal = state?.portalMode === "customer";
   const allowed = customerPortal ? Boolean(current?.enabled) : (!current || current.enabled);
-  const pageName = tab === "brain" ? "Business overview" : tab === "bots" ? "Businessbots" : "BusinessBrain PM";
+  const customerMode = !(state?.role === "dev" && !ceoView);
+  const deptId = raw.startsWith("bots/") ? raw.split("/")[1] : "";
+  const deptName = catalog.find((item) => item.id === deptId)?.name || "";
+  const phaseTitle = state?.pm?.phases.find((item) => item.n === phase)?.title || "Prepare";
+  const pageName = tab === "brain" ? "Business overview" : tab === "bots" ? (deptName || "Businessbots") : customerMode ? `Phase ${phase} · ${phaseTitle}` : "BusinessBrain PM";
   const tabs = state?.tabs || [{ id: "pm", label: "BusinessBrain PM", enabled: true }, { id: "brain", label: "Ethikcorp BusinessBrain", enabled: false }, { id: "bots", label: "Ethikcorp Businessbots", enabled: false }];
-  const groups = [{ id: "build", label: "Build", ids: ["pm"] }, { id: "run", label: "Run the business", ids: ["brain", "bots"] }];
+  const brainTab = tabs.find((item) => item.id === "brain");
+  const hazards = state?.pm?.hazardCount || 0;
+  const belowIds = new Set(state?.botsBoard?.totals.belowIds || []);
+  const phases = state?.pm?.phases || [{ n: 1, title: "Prepare", status: "not_started" as const, hazards: 0 }, { n: 2, title: "Ingest & prepare", status: "not_started" as const, hazards: 0 }, { n: 3, title: "Build knowledge", status: "not_started" as const, hazards: 0 }, { n: 4, title: "Go live", status: "not_started" as const, hazards: 0 }];
+  const showPm = pmOpen && !sideRail;
+  const showBots = botsOpen && !sideRail;
   return <div className={`portal ${chatOpen ? "chat-open" : "chat-collapsed"} ${navOpen ? "nav-open" : ""} ${sideRail ? "side-rail" : ""}`}>
     {navOpen && <button type="button" className="nav-scrim" aria-label="Close navigation" onClick={() => setNavOpen(false)} />}
     <aside className="side" aria-label="Ethikcorp BusinessOS">
       <div className="side-stick">
       <a className="brand" href="#pm"><span className="mark">EC</span><span className="brand-copy"><b>Ethikcorp BusinessOS</b><small>Built by Aqionlabs.ai</small></span></a>
-      <nav id="product-nav" aria-label="Product">{groups.map((group) => <div className="nav-group" key={group.id}><div className="nav-kicker">{group.label}</div>{group.ids.map((id) => tabs.find((item) => item.id === id)).filter(Boolean).map((item) => {
-        const locked = !item!.enabled;
-        const on = tab === item!.id;
-        const hint = customerPortal && !state?.ownershipReady ? "Opens after Step 1, Source ownership" : "This opens when the build reaches it";
-        return <a key={item!.id} className={locked ? "nav dim" : on ? "nav on" : "nav"} href={`#${item!.id}`} aria-current={on ? "page" : undefined} title={locked ? hint : item!.label} onClick={() => setNavOpen(false)}><NavIcon id={item!.id} /><span className="nav-text">{item!.label}</span><span className="nav-fly" aria-hidden="true">{item!.label}</span></a>;
-      })}</div>)}</nav>
+      <button type="button" className="drawer-close" aria-label="Close navigation" onClick={() => setNavOpen(false)}>✕</button>
+      <nav id="product-nav" aria-label="Product">
+        <div className="nav-group"><div className="nav-kicker">Build</div>
+          <div className={`nav-drop${showPm || fly === "pm" ? " open" : ""}`}>
+            <div className="nav-row">
+              <a className={tab === "pm" && !sideRail ? "nav parent-on" : "nav"} href="#pm" onClick={() => { setNavOpen(false); if (sideRail) setFly(fly === "pm" ? "" : "pm"); }}><span className="nav-ic">{hazards ? <HazardMark count={hazards} /> : <NavIcon id="pm" />}</span><span className="nav-text">BusinessBrain PM</span>{hazards ? <span className="sr">, {hazards} action{hazards === 1 ? "" : "s"} needed from you</span> : null}<span className="nav-fly" aria-hidden="true">BusinessBrain PM</span></a>
+              <button type="button" className="nav-chev" aria-expanded={showPm || fly === "pm"} aria-controls="sub-pm" aria-label={`${showPm ? "Hide" : "Show"} BusinessBrain PM phases`} onClick={() => sideRail ? setFly(fly === "pm" ? "" : "pm") : setPmOpen((value) => !value)}><Chevron /></button>
+            </div>
+            <ul id="sub-pm" className="nav-sub" hidden={!(showPm || fly === "pm")}>{phases.map((item) => <li key={item.n}><a className={tab === "pm" && phase === item.n ? "on" : ""} href={`#pm/phase-${item.n}`} aria-current={tab === "pm" && phase === item.n ? "page" : undefined} aria-label={`Phase ${item.n}, ${item.title}, ${item.status === "done" ? "Completed" : item.status === "in_progress" ? "In progress" : item.status === "blocked" ? "Has a blocked step" : "Not started"}${item.hazards ? `, ${item.hazards} action needed from you` : ""}`} onClick={() => { setNavOpen(false); setFly(""); }}><span className="nav-num">{item.n}</span><span>{item.title}</span>{item.hazards ? <span className="hz" role="img" aria-label={`${item.hazards} action needed from you in Phase ${item.n}`}><HazardMark count={item.hazards} tiny /></span> : <PhaseMark status={item.status} />}</a></li>)}</ul>
+          </div>
+        </div>
+        <div className="nav-group"><div className="nav-kicker">Run the business</div>
+          <a className={!brainTab?.enabled ? "nav dim" : tab === "brain" ? "nav on" : "nav"} href="#brain" aria-current={tab === "brain" ? "page" : undefined} onClick={() => setNavOpen(false)}><NavIcon id="brain" /><span className="nav-text">Ethikcorp BusinessBrain</span><span className="nav-fly" aria-hidden="true">Ethikcorp BusinessBrain</span></a>
+          <div className={`nav-drop${showBots || fly === "bots" ? " open" : ""}`}>
+            <div className="nav-row">
+              <a className={tab === "bots" ? "nav parent-on" : "nav"} href="#bots" onClick={() => { setNavOpen(false); if (sideRail) setFly(fly === "bots" ? "" : "bots"); }}><NavIcon id="bots" /><span className="nav-text">Ethikcorp Businessbots</span><span className="nav-fly" aria-hidden="true">Ethikcorp Businessbots</span></a>
+              <button type="button" className="nav-chev" aria-expanded={showBots || fly === "bots"} aria-controls="sub-bots" aria-label={`${showBots ? "Hide" : "Show"} Ethikcorp Businessbots departments`} onClick={() => sideRail ? setFly(fly === "bots" ? "" : "bots") : setBotsOpen((value) => !value)}><Chevron /></button>
+            </div>
+            <ul id="sub-bots" className="nav-sub" hidden={!(showBots || fly === "bots")}><li><a className={tab === "bots" && !deptId ? "on" : ""} href="#bots" aria-current={tab === "bots" && !deptId ? "page" : undefined} onClick={() => { setNavOpen(false); setFly(""); }}><span>All departments</span></a></li>{catalog.map((item) => <li key={item.id}><a className={deptId === item.id ? "on" : ""} href={`#bots/${item.id}`} aria-current={deptId === item.id ? "page" : undefined} onClick={() => { setNavOpen(false); setFly(""); }}><span>{item.name}</span>{belowIds.has(item.id) ? <span className="nav-below" role="img" aria-label="KPI below target">▼</span> : null}</a></li>)}</ul>
+          </div>
+        </div>
+      </nav>
       <button type="button" className="side-collapse" aria-expanded={!sideRail} aria-controls="product-nav" onClick={toggleRail}><NavIcon id="collapse" /><span className="nav-text">{sideRail ? "Expand sidebar" : "Collapse sidebar"}</span><span className="nav-fly" aria-hidden="true">{sideRail ? "Expand sidebar" : "Collapse sidebar"}</span></button>
-      <div className="sidefoot">{state?.role === "dev" && !ceoView ? "Development view. Answer traces stay in the chat." : "Customer view. Locked areas open from live build progress."}</div>
+      <div className="sidefoot">{state?.role === "dev" && !ceoView ? "Development view. Answer traces stay in the chat." : <><b>Customer view</b><span>Phase 1 is yours. Aqionlabs runs phases 2–4.</span></>}</div>
       </div>
     </aside>
     <div className="maincol">
@@ -200,11 +254,11 @@ export function BusinessApp() {
         {!state && <DashboardSkeleton />}
         {error && <div className="banner-need" role="alert">{error}</div>}
         {!allowed && <Locked percent={state?.percent || 0} what={tab} departments={state?.departments || []} portalMode={state?.portalMode} step1={Boolean(state?.ownershipReady)} />}
-        {allowed && tab === "pm" && state && <Project state={state} reload={reload} />}
+        {allowed && tab === "pm" && state && <Project state={state} reload={reload} customer={customerMode} phase={phase} />}
         {allowed && tab === "brain" && state && <Brain state={state} reload={reload} />}
         {allowed && tab === "bots" && state && <Bots hash={hash} state={state} reload={reload} />}
       </div>
-      <ChatDock open={chatOpen} onToggle={toggleChat} role={state?.role === "dev" && !ceoView ? "dev" : "customer"} area={tab === "bots" ? "bots" : "brain"} departmentId={raw.startsWith("bots/") ? raw.split("/")[1] : undefined} placeholder={tab === "pm" ? "Ask about build status…" : tab === "bots" ? "Ask the department bot…" : "Ask about revenue, pipeline or utilisation"} onResult={(result) => window.dispatchEvent(new CustomEvent("bos-insight", { detail: result }))} />
+      <ChatDock open={chatOpen} onToggle={toggleChat} role={state?.role === "dev" && !ceoView ? "dev" : "customer"} area={tab === "bots" ? "bots" : "brain"} departmentId={deptId || undefined} placeholder={tab === "pm" ? (customerMode ? "Ask about your build…" : "Ask about build status…") : tab === "bots" ? (deptName ? `Ask the ${deptName} bot…` : "Ask the department bot…") : "Ask about revenue, pipeline or utilisation"} onResult={(result) => window.dispatchEvent(new CustomEvent("bos-insight", { detail: result }))} />
     </div>
   </div>;
 }
@@ -236,57 +290,49 @@ function Locked({ percent, what, departments, portalMode, step1 }: { percent: nu
   </div>;
 }
 
-function Project({ state, reload }: { state: Access; reload: () => Promise<void> }) {
+function Project({ state, reload, customer, phase }: { state: Access; reload: () => Promise<void>; customer: boolean; phase: number }) {
   const [notice, setNotice] = useState("");
+  const [panel, setPanel] = useState("");
+  const plan = state.pm;
   function speak() {
-    const text = `BusinessBrain PM progress is ${state.percent} percent. ${state.documents.length} documents are indexed.`;
+    const text = plan ? `BusinessBrain progress is ${plan.done} of ${plan.total} steps, ${plan.percent} percent. ${plan.hazardCount ? `${plan.hazardCount} action needed from you.` : "No action is waiting on you."}` : `BusinessBrain PM progress is ${state.percent} percent.`;
     if (!("speechSynthesis" in window)) { setNotice("This browser has no speech engine. The status is on screen."); return; }
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
     setNotice("Speaking with this browser’s voice. No external speech service is used.");
   }
+  function exportPlan() {
+    if (!plan) return;
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), note: "Live build status. Steps without recorded server data stay not started.", plan }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "businessbrain-plan.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+  function open(action: string) {
+    setPanel(action);
+    window.setTimeout(() => document.getElementById("pm-work")?.scrollIntoView({ block: "start" }), 40);
+  }
+  const titles: Record<string, string> = { import: "Source ownership", connections: "Connect sources", upload: "Ingest and upload", index: "Retrieval index", log: "Parse and clean log", quality: "Data quality gate", definitions: "Semantic layer", evals: "Instruction pairs and evals", criteria: "Fine-tune criteria" };
+  const work = panel ? <section className="card work-panel" id="pm-work"><div className="work-h"><h2>{titles[panel] || "Step detail"}</h2><button type="button" className="btn ghost" onClick={() => setPanel("")}>Close</button></div>
+    {panel === "import" && <Ownership state={state} reload={reload} />}
+    {panel === "connections" && state.portalMode !== "customer" && <DemoSources state={state} reload={reload} />}
+    {(panel === "upload" || panel === "index") && state.portalMode !== "customer" && <Handoff reload={reload} />}
+    {panel === "log" && <ul className="plain-list">{state.documents.map((document) => <li key={document.id}>{document.name}</li>)}{state.documents.length === 0 ? <li>No documents have been parsed yet.</li> : null}</ul>}
+    {panel === "quality" && (state.quality ? <DataQuality quality={state.quality} /> : <p>These checks have not run. They use the schema, duplicate and cross-file checks when files are ingested.</p>)}
+    {panel === "definitions" && <p>{state.semantic?.status === "built" ? "The semantic layer is in the index." : "Synonyms and KPI definitions are recorded when the sample tables are ingested."} {state.model?.targets?.length || 0} numeric target rows are indexed.</p>}
+    {panel === "evals" && <p>{state.instruction?.validated ? `${state.instruction.pairs} pairs were exported.` : "Instruction pairs are exported after the sample tables are indexed."} Eval pass rate is not measured yet.</p>}
+    {panel === "criteria" && <p>{state.finetune.detail} {state.residency.production} This step is optional and is not counted in the 13-step progress.</p>}
+  </section> : null;
+  if (!plan) return <p className="note">Build status is not available yet.</p>;
   return <>
-    <section className="hero-build">
-      <div className="hero-copy">
-        <div className="eyebrow">BusinessBrain PM</div>
-        <h1>Build the company brain</h1>
-        <p className="sub">Progress is {state.percent}%. {state.documents.length} documents, {state.chunks} passages.</p>
-        <div className="kpi-row builder-kpis"><article className="kpi-tile"><span className="kpi-label">Build progress</span><span className="kpi-value">{state.percent}%</span></article><article className="kpi-tile"><span className="kpi-label">Documents indexed</span><span className="kpi-value">{state.documents.length}</span></article><article className="kpi-tile"><span className="kpi-label">Passages</span><span className="kpi-value">{state.chunks}</span></article><article className="kpi-tile"><span className="kpi-label">Files checked</span><span className="kpi-value">{state.demo?.filesDone || 0}</span></article></div>
-        <button type="button" className="btn" onClick={speak}>Speak status</button>
-      </div>
-      <div className="hero-ring">
-        <Ring percent={state.percent} />
-        <p>This percentage counts finished pipeline stages. It is not a forecast.</p>
-      </div>
-    </section>
-    {notice && <p className="note" role="status">{notice}</p>}
-    <Outline state={state} />
-    {state.portalMode !== "customer" && <DemoSources state={state} reload={reload} />}
-    <Ownership state={state} reload={reload} />
-    {state.portalMode !== "customer" && <Handoff reload={reload} />}
-    <section className="card band-card lift"><div className="card-band">Where this prototype runs</div><div className="pad"><p>{state.residency.prototype}</p><p className="note">{state.residency.embedding} {state.residency.llm}</p><p className="note">{state.residency.production}</p><p className="note">About: built by Aqionlabs.ai.</p></div></section>
-    {state.role === "dev" && <DevTools state={state} reload={reload} />}
+    {customer ? <CustomerPm plan={plan} phase={phase} notice={notice} onSpeak={speak} onAction={open} work={work} /> : <PmPage plan={plan} finetune={state.finetune.detail} residency={state.residency} portalMode={state.portalMode} notice={notice} onSpeak={speak} onExport={exportPlan} onAction={open} work={work} />}
+    {state.role === "dev" && !customer ? <DevTools state={state} reload={reload} /> : null}
   </>;
-}
-
-function Outline({ state }: { state: Access }) {
-  const stages: [string, { status: string; detail: string }][] = [
-    ["retrieval", { status: state.indexLayer?.retrieval === "built" ? "done" : "not_started", detail: state.indexLayer?.retrieval === "built" ? "Heading-anchored passages are in the retrieval index." : "No passages are indexed yet." }],
-    ["semantic", { status: state.indexLayer?.semantic === "built" ? "done" : "not_started", detail: state.model?.targets?.length ? "Synonyms, service-line aliases, KPI definitions, and the sample kpi-targets file." : "Synonyms and KPI definitions are ready. Numeric targets appear after the sample kpi-targets file is indexed." }],
-    ["instruction", { status: state.instruction?.validated ? "done" : "not_started", detail: state.instruction?.validated ? `${state.instruction.pairs} pairs exported from the indexed tables and checked against the question list.` : "Instruction pairs are exported after the sample tables are indexed." }],
-    ...Object.entries(state.stages),
-    ["finetune", { status: "held", detail: state.finetune.detail }]
-  ];
-  return <section aria-label="Pipeline"><div className="ch"><h2>Pipeline</h2><b>{state.percent}%</b></div>
-    <div className="pipe">{stages.map(([id, stage]) => {
-      const label = id === "finetune" ? (state.instruction?.validated ? "LoRA not executed" : "Not exported") : id === "instruction" ? (state.instruction?.validated ? "Exported" : "Not exported") : stage.status === "done" ? "Done" : stage.status === "running" ? "Running" : "Not started";
-      return <article className={`pipe-card ${stageClass(id, stage.status)} lift`} key={id}>
-        <div className="pipe-top"><StageIcon id={id} /><b>{id === "finetune" ? "Fine-tune" : id}</b></div>
-        <small>{stage.detail}</small>
-        <span className="pipe-status">{label}</span>
-      </article>;
-    })}</div>
-  </section>;
 }
 
 function DemoSources({ state, reload }: { state: Access; reload: () => Promise<void> }) {
@@ -549,14 +595,9 @@ function Bots({ hash, state, reload }: { hash: string; state: Access; reload: ()
   const department = catalog.find((item) => item.id === selected);
   const confirmedCount = state.departments.filter((item) => item.confirmed).length;
   const built = Math.round((confirmedCount / 9) * 100);
-  if (!department) return <div className="board"><div className="span-12"><p className="note">{confirmedCount} of 9 departments confirmed. {built}% built. Pending departments stay marked as being built.</p></div><div className="dept-grid span-12">{catalog.map((item) => {
-    const weekly = (state.workflowMaps?.[item.id]?.flows || []).reduce((sum, flow) => sum + (flow.weeklyHours || 0), 0);
-    const confirmed = state.departments.find((row) => row.id === item.id)?.confirmed;
-    return <a className="dept-card" key={item.id} href={`#bots/${item.id}`}>
-      <div className="dept-face"><DeptIcon id={item.id} /><div><div className="dept-kicker">{item.code}</div>{weekly ? <div className="dept-metric">{weekly.toLocaleString("en-AE", { maximumFractionDigits: 1 })} h</div> : <div className="dept-metric">—</div>}<div className="dept-kicker">{weekly ? "Sample hours / week" : "Not measured"}</div></div></div>
-      <div className="dept-body"><h2>{item.name}</h2><p>{item.mandate}</p>{confirmed ? <span className="badge success">Confirmed</span> : <span className="badge neutral">Being built · {built}%</span>}</div>
-    </a>;
-  })}</div></div>;
+  if (!department) return state.botsBoard ? <BotsHome board={state.botsBoard} /> : <p className="note">Department bots are not available yet.</p>;
+  const workspace = state.workspaces?.[department.id];
+  if (workspace) return <WorkspacePage workspace={workspace} />;
   return <>
     <header className="page-head">
       <p className="note"><a href="#bots">Businessbots</a> / {department.name}</p>
