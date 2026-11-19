@@ -122,10 +122,10 @@ export function buildWorkspace(brain, departmentId, card) {
     utilisation, target: card?.target ?? null, sample, notStarted,
     sources: department.sourceIds || [],
     kpis: notStarted ? [
-      { id: "pipeline", label: "Weighted pipeline", value: "—", caption: "Not started", status: "not-started" },
-      { id: "win", label: "Win rate", value: "—", caption: "Not started", status: "not-started" },
-      { id: "util", label: "Utilisation", value: "—", caption: "Not started", status: "not-started" },
-      { id: "bill", label: department.metrics?.[0] || "Billable", value: "—", caption: "Not started", status: "not-started" }
+      { id: "pipeline", label: "Weighted pipeline", value: "—", caption: "No figure recorded", status: "not-started" },
+      { id: "win", label: "Win rate", value: "—", caption: "No figure recorded", status: "not-started" },
+      { id: "util", label: "Utilisation", value: "—", caption: "No figure recorded", status: "not-started" },
+      { id: "bill", label: department.metrics?.[0] || "Billable", value: "—", caption: "No figure recorded", status: "not-started" }
     ] : [
       { id: "pipeline", label: "Weighted pipeline", value: mine.length ? weighted : null, caption: mine.length ? `${deals.length} open deals · gross AED ${gross.toLocaleString("en-AE")}` : "Not measured", status: mine.length ? "measured" : "not-measured", unit: "AED", sample },
       { id: "win", label: "Win rate", value: winRate, caption: winRate == null ? "Not measured" : `${won.length} won of ${won.length + lost.length} closed`, status: winRate == null ? "not-measured" : "measured", unit: "%", sample },

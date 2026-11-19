@@ -909,6 +909,12 @@ h1 { font: 600 28px/36px var(--f); letter-spacing: -.01em; }
 .flow-steps li { display: flex; gap: 8px; align-items: center; min-height: 36px; padding: 6px 10px; border: 1px solid #e3e7eb; border-radius: 8px; background: #fff; }
 .pending-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .pending-list li { padding: 12px; border-radius: 8px; background: #f7f8fa; }
+.pending-list b, .task-cell b { display: block; font-weight: 600; line-height: 20px; }
+.pending-list span, .task-cell small { display: block; margin-top: 4px; color: #5b6670; font: 400 12px/16px var(--f); }
+.task-cell { white-space: normal; }
+.flow-card .flow-h > div { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.flow-card h3 { margin: 0; }
+.flow-steps li b { flex: none; }
 .chart-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; }
 .workspace .span-8 { grid-column: span 8; }
 .workspace .span-6 { grid-column: span 6; }

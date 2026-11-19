@@ -39,7 +39,7 @@ export function CustomerPm({ plan, phase, notice, onSpeak, onAction, work }: {
       </a>)}</div>
     </section>
     <section className="phase-block" aria-label={`Phase ${current.n} steps`}>
-      <header className="phase-h"><h2>Phase {current.n} {current.owner === "You" ? "Your steps" : "Steps in this phase"}</h2><p className="phase-meta">{current.done} of {current.total} completed{current.owner === "You" ? " · each step has an owner on your side" : " · status only"}</p></header>
+      <header className="phase-h"><h2>Phase {current.n} · {current.owner === "You" ? "Your steps" : "Steps in this phase"}</h2><p className="phase-meta">{current.done} of {current.total} completed{current.owner === "You" ? " · each step has an owner on your side" : " · status only"}</p></header>
       {current.n === 1 ? <div className="step-grid">{steps.map((step) => <StepCard key={step.id} step={step} steps={plan.steps} onAction={onAction} />)}</div> : <div className="ro-list">{steps.map((step) => {
         const request = hazards.find((item) => item.step === step.n);
         return <article className={request ? "ro-row hazard" : "ro-row"} key={step.id} aria-label={`Step ${step.n}, ${step.title}, ${LABEL[step.status]}${request ? ", action needed from you" : ""}`}>

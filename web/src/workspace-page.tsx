@@ -21,7 +21,7 @@ function money(value: number) {
 }
 
 function kpiText(kpi: Workspace["kpis"][number]) {
-  if (kpi.status === "not-started") return "Not started";
+  if (kpi.status === "not-started") return "—";
   if (kpi.value == null || kpi.status === "not-measured") return "—";
   if (typeof kpi.value === "string") return kpi.value;
   if (kpi.unit === "%") return `${kpi.value.toFixed(1)}%`;
@@ -59,10 +59,10 @@ export function WorkspacePage({ workspace }: { workspace: Workspace }) {
       {hoursChart ? <div className="chart-card span-6"><LiveChart spec={hoursChart} /></div> : null}
     </div>}
     <section className="card chart-card data-table span-8"><div className="card-h"><h3>Tasks assigned</h3><span className="meta">{workspace.tasks.length} in the catalogue and saved tasks</span></div>
-      <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Task</th><th>Assignee</th><th>Due</th><th>Status</th></tr></thead><tbody>{slice.map((task) => <tr key={task.id}><td><b>{task.title}</b><small>{task.context}</small></td><td>{task.assignee}</td><td>{task.due || "—"}</td><td><span className="state-chip not_started">Not started</span></td></tr>)}</tbody></table></div>
+      <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Task</th><th>Assignee</th><th>Due</th><th>Status</th></tr></thead><tbody>{slice.map((task) => <tr key={task.id}><td className="task-cell"><b>{task.title}</b>{task.context ? <small>{task.context}</small> : null}</td><td>{task.assignee}</td><td>{task.due || "—"}</td><td><span className="state-chip not_started">Not started</span></td></tr>)}</tbody></table></div>
       <div className="pager"><span>{workspace.tasks.length ? `${page * pageSize + 1}–${Math.min(workspace.tasks.length, (page + 1) * pageSize)} of ${workspace.tasks.length}` : "None"}</span><button type="button" className="btn ghost sm" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous</button><button type="button" className="btn ghost sm" disabled={(page + 1) * pageSize >= workspace.tasks.length} onClick={() => setPage((value) => value + 1)}>Next</button></div>
     </section>
-    <section className="card chart-card span-4"><div className="card-h"><h3>Pending tasks</h3><span className="meta">{workspace.pending.length} open</span></div>{workspace.pending.length ? <ul className="pending-list">{workspace.pending.slice(0, 7).map((task) => <li key={task.id}><b>{task.title}</b><span>Not assigned</span></li>)}</ul> : <p>No pending tasks are recorded.</p>}</section>
+    <section className="card chart-card span-4"><div className="card-h"><h3>Pending tasks</h3><span className="meta">{workspace.pending.length} open</span></div>{workspace.pending.length ? <ul className="pending-list">{workspace.pending.slice(0, 7).map((task) => <li key={task.id}><b>{task.title}</b><span>{task.assignee}</span></li>)}</ul> : <p>No pending tasks are recorded.</p>}</section>
     <section className="span-12"><h2>Automated workflows</h2><p className="phase-meta">{workspace.workflows.filter((flow) => flow.status === "live").length} live · {workspace.workflows.filter((flow) => flow.status === "building").length} in build · {workspace.workflows.filter((flow) => flow.status === "planned").length} planned</p></section>
     {workspace.workflows.map((flow) => <article className={`card flow-card ${flow.status}`} key={flow.id}><div className="flow-h"><div><StateChip kind={flow.status === "live" ? "done" : flow.status === "building" ? "in_progress" : "not_started"} label={flow.status === "live" ? "Live" : flow.status === "building" ? "In build" : "Planned"} /><h3>{flow.name}</h3></div><p className="note">{flow.lastRun ? `Last run ${flow.lastRun}` : "No run recorded"} · {flow.nextRun || "Not scheduled"}</p></div><p><b>Trigger</b> {flow.trigger}</p><ol className="flow-steps">{flow.steps.map((step, index) => <li key={`${flow.id}-${index}`}><b>{index + 1}</b><span>{step.label}</span></li>)}</ol><p className="note">{flow.note}</p></article>)}
   </div>;
