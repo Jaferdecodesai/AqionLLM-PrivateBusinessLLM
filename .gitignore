@@ -18,16 +18,55 @@ workspaces/
 *.sqlite
 *.sqlite3
 
-# Generated or workstation files
+# Dependencies
 node_modules/
+
+# Build output
 dist/
+build/
 .wrangler/
+.vite/
+*.tsbuildinfo
+
+# Local data and model folders
+models/
+.models/
+checkpoints/
+*.gguf
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python
 .venv/
+venv/
 __pycache__/
 *.pyc
-.DS_Store
+.pytest_cache/
+.mypy_cache/
+
+# Test and coverage
 coverage/
 tmp/
 output/archive/
 output/qa/
 output/docx/
+
+# OS
+.DS_Store
+.DS_Store?
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
