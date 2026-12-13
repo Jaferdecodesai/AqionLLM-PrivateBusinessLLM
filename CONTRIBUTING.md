@@ -90,9 +90,17 @@ Write the subject as one imperative sentence, in the style already used in this 
 
 ```text
 Add the Sales proposal receipt check to the review queue.
+
+Signed-off-by: Your Name <you@example.com>
 ```
 
-Use the body when the reason is not obvious from the subject. Keep secrets, client records, and local workspace paths out of commits.
+Use the body when the reason is not obvious from the subject. Keep secrets, client records, and local workspace paths out of commits. `git commit -s` adds the `Signed-off-by` line.
+
+## Contributor license
+
+By submitting a contribution, you license it to AqionLabs under AGPL-3.0, and you also grant AqionLabs a perpetual, worldwide, non-exclusive, royalty-free right to relicense it under other terms, including commercial licenses.
+
+Each commit must include a `Signed-off-by` line. That line is your [Developer Certificate of Origin](https://developercertificate.org/) (DCO) sign-off: you certify that you can submit the change under the license in [LICENSE](LICENSE).
 
 ## Working boundaries
 

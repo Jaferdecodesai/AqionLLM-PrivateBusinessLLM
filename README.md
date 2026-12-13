@@ -1,6 +1,6 @@
 # AqionLLM
 
-[![License: to be added](https://img.shields.io/badge/license-to%20be%20added-lightgrey)](https://github.com/Jaferdecodesai/AqionLLM-PrivateBusinessLLM)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
 [![Node.js 22](https://img.shields.io/badge/node-22-339933)](https://nodejs.org/)
 
 A local portal for building a private company brain: Superbrain PM, nine department workspaces, Sim workflow starters, and Lobu role packs. Ethikcorp is the first pilot.
@@ -182,7 +182,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately using [
 
 ## License
 
-License: to be added
+This project is AGPL-3.0, licensed under the GNU Affero General Public License v3.0 only. The full text is in [LICENSE](LICENSE).
+
+Commercial licenses without AGPL obligations (for example closed-source or hosted use without releasing source) are available from AqionLabs at jaferm@aqionlabs.com, https://aqionlabs.ai.
+
+SPDX-License-Identifier: AGPL-3.0-only
 
 ## Credits
 
