@@ -1,6 +1,21 @@
 {
   "name": "ethikcorp-lobu-specialists",
   "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Lobu role packs for the nine department specialists in the Ethikcorp Superbrain pilot.",
+  "author": "Mohammed Jafer <jaferm@aqionlabs.com> (https://aqionlabs.ai)",
+  "homepage": "https://github.com/Jaferdecodesai/AqionLLM-PrivateBusinessLLM",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Jaferdecodesai/AqionLLM-PrivateBusinessLLM.git",
+    "directory": "integrations/lobu"
+  },
+  "keywords": [
+    "lobu",
+    "agents",
+    "superbrain",
+    "department-workspaces"
+  ],
   "type": "module",
   "engines": {
     "node": ">=22 <25 || >=26"
